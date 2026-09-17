@@ -166,6 +166,10 @@ process deseq2 {
       safe_name
     }
 
+    make_contrast_plot_title <- function(contrast_parts) {
+      paste0(contrast_parts[[2]], " vs ", contrast_parts[[3]])
+    }
+
     count_table <- read_delimited(count_matrix_file)
 
     if (ncol(count_table) < 3) {
@@ -257,6 +261,7 @@ process deseq2 {
 
     for (contrast_parts in contrasts) {
       contrast_name <- make_safe_name(contrast_parts)
+      contrast_title <- make_contrast_plot_title(contrast_parts)
       result <- results(dds, contrast = contrast_parts)
       result_table <- as.data.frame(result)
       result_table <- data.frame(
@@ -295,7 +300,7 @@ process deseq2 {
       )
 
       pdf(paste0("deseq2_ma_plot_", contrast_name, ".pdf"))
-      plotMA(result, ylim = c(-5, 5), main = paste(contrast_parts, collapse = " "))
+      plotMA(result, ylim = c(-5, 5), main = contrast_title)
       dev.off()
 
       volcano_df <- result_table[
@@ -329,7 +334,7 @@ process deseq2 {
         col = ifelse(volcano_df[["significant"]], "red", "grey60"),
         xlab = "log2 Fold Change",
         ylab = "-log10 adjusted p-value",
-        main = paste(contrast_parts, collapse = " "),
+        main = contrast_title,
         xlim = c(-10, 10)
       )
 
@@ -353,7 +358,7 @@ process deseq2 {
         col = ifelse(volcano_df[["significant"]], "red", "grey60"),
         xlab = "log2 Fold Change",
         ylab = "-log10 adjusted p-value",
-        main = paste(contrast_parts, collapse = " "),
+        main = contrast_title,
         xlim = c(-10, 10)
       )
 
