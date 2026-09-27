@@ -268,6 +268,6 @@ gene_count_matrix.tsv
 ## Citation
 If you use this pipeline, please cite:
 
-Sharu Paul. RNASeq v1.0.0. GitHub: https://github.com/SharuPaul/RNASeq
+Sharu Paul. RNASeq v1.0.1. GitHub: https://github.com/SharuPaul/RNASeq
 
 Citation metadata is also available in `CITATION.cff`.
