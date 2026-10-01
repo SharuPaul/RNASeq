@@ -259,6 +259,7 @@ gene_count_matrix.tsv
 <design>/deseq2_pca_ellipse.pdf
 <design>/deseq2_pca_centroids.tsv
 <design>/deseq2_pca_centroid_distances.tsv
+<design>/deseq2_pca_loadings.tsv
 <design>/deseq2_ma_plot_<variable>_<numerator>_<denominator>.pdf
 <design>/deseq2_volcano_<variable>_<numerator>_<denominator>.pdf
 <design>/deseq2_volcano_<variable>_<numerator>_<denominator>.png

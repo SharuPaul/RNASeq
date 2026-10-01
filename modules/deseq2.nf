@@ -92,6 +92,7 @@ process deseq2 {
     path('deseq2_pca_ellipse.pdf'), emit: pca_ellipse
     path('deseq2_pca_centroid_distances.tsv'), emit: pca_distances
     path('deseq2_pca_centroids.tsv'), emit: pca_centroids
+    path('deseq2_pca_loadings.tsv'), emit: pca_loadings
     path('deseq2_ma_plot_*.pdf'), emit: ma_plot
     path('deseq2_volcano_*.pdf'), emit: volcano
     path('deseq2_volcano_*.png'), emit: volcano_png
@@ -401,32 +402,85 @@ process deseq2 {
     )
 
     pca_groups <- unique(vapply(contrasts, function(contrast_parts) contrast_parts[[1]], character(1)))
-    pdf("deseq2_pca.pdf")
-    print(plotPCA(vst, intgroup = pca_groups))
-    dev.off()
-
-    # PCA with treatment ellipses + centroid distances
     group_var <- pca_groups[[1]]
 
-    # Use the exact same PCA coordinates as DESeq2 plotPCA()
-    pca_data <- plotPCA(
-      vst,
-      intgroup = group_var,
-      returnData = TRUE
+    vst_matrix <- assay(vst)
+    pca_genes <- head(order(
+      matrixStats::rowVars(vst_matrix),
+      decreasing = TRUE
+    ), 500)
+    pca <- prcomp(t(vst_matrix[pca_genes, , drop = FALSE]))
+
+    pca_variance <- pca[["sdev"]]^2
+    percent_var <- 100 * pca_variance / sum(pca_variance)
+
+    pca_loadings <- as.data.frame(
+      as.table(pca[["rotation"]]),
+      stringsAsFactors = FALSE
+    )
+    names(pca_loadings) <- c("gene_id", "PC", "loading")
+    pca_loadings[["PC"]] <- factor(
+      pca_loadings[["PC"]],
+      levels = colnames(pca[["rotation"]])
+    )
+    pca_loadings[["abs_loading"]] <- abs(pca_loadings[["loading"]])
+    pca_loadings[["contribution"]] <- pca_loadings[["loading"]]^2
+    pca_loadings <- pca_loadings[
+      order(pca_loadings[["PC"]], -pca_loadings[["abs_loading"]]),
+      ,
+      drop = FALSE
+    ]
+    pca_loadings[["rank_by_abs_loading"]] <- ave(
+      pca_loadings[["abs_loading"]],
+      pca_loadings[["PC"]],
+      FUN = seq_along
     )
 
-    percent_var <- 100 * attr(pca_data, "percentVar")
+    write.table(
+      pca_loadings,
+      file = "deseq2_pca_loadings.tsv",
+      sep = "\t",
+      quote = FALSE,
+      row.names = FALSE
+    )
 
-    pca_df <- data.frame(
-      sample = rownames(pca_data),
-      PC1 = pca_data[["PC1"]],
-      PC2 = pca_data[["PC2"]],
-      group = pca_data[[group_var]],
+    pca_metadata <- as.data.frame(
+      colData(vst)[, pca_groups, drop = FALSE]
+    )
+
+    pca_scores <- data.frame(
+      sample = rownames(pca[["x"]]),
+      PC1 = pca[["x"]][, "PC1"],
+      PC2 = pca[["x"]][, "PC2"],
       check.names = FALSE
     )
+    pca_plot_df <- pca_scores
+    pca_plot_df[["group"]] <- if (length(pca_groups) > 1) {
+      factor(do.call(paste, c(pca_metadata, sep = ":")))
+    } else {
+      pca_metadata[[pca_groups]]
+    }
 
-    pca_df[["group"]] <- factor(pca_df[["group"]])
+    pca_plot <- ggplot(
+      pca_plot_df,
+      aes(
+        x = PC1,
+        y = PC2,
+        color = group
+      )
+    ) +
+      geom_point(size = 3) +
+      xlab(paste0("PC1: ", round(percent_var[[1]], 1), "% variance")) +
+      ylab(paste0("PC2: ", round(percent_var[[2]], 1), "% variance")) +
+      labs(color = paste(pca_groups, collapse = ":")) +
+      coord_fixed()
 
+    pdf("deseq2_pca.pdf")
+    print(pca_plot)
+    dev.off()
+
+    pca_df <- pca_scores
+    pca_df[["group"]] <- pca_metadata[[group_var]]
     pca_df[["group"]] <- factor(pca_df[["group"]])
 
 
@@ -649,6 +703,7 @@ workflow deseq2_from_featurecounts {
     pca_ellipse = deseq2.out.pca_ellipse
     pca_distances = deseq2.out.pca_distances
     pca_centroids = deseq2.out.pca_centroids
+    pca_loadings = deseq2.out.pca_loadings
     ma_plot = deseq2.out.ma_plot
     volcano = deseq2.out.volcano
     volcano_png = deseq2.out.volcano_png
