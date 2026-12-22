@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.2
+
+- Added ranked gene loadings for each principal component.
+- Unified PCA calculations across plots and centroid outputs.
+
 ## v1.0.1
 
 - Fixed plot titles in deseq2 module
